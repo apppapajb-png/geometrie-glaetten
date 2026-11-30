@@ -1,0 +1,32 @@
+name: Windows-exe bauen
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Pakete installieren
+        run: python -m pip install --upgrade numpy scipy pyinstaller
+      - name: exe bauen
+        working-directory: desktop
+        run: python -m PyInstaller --noconfirm --clean --onefile --windowed --name Geometrie_Glaetten --collect-all scipy Geometrie_Glaetten.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Geometrie_Glaetten-exe
+          path: desktop/dist/Geometrie_Glaetten.exe
+      - name: Als Release anhängen
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: desktop/dist/Geometrie_Glaetten.exe

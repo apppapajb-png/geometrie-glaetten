@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Geometrie Glätten</title>
+<meta name="description" content="Konturen aus vielen kleinen Linien in wenige saubere Bögen und Geraden umwandeln – PGMX, XCS, DXF.">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#151922" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Glätten">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" href="icons/favicon.png">
+<style>
+:root {
+  --bg: #f2f3f7; --panel: #ffffff; --panel2: #f6f7fa; --text: #1d2733; --muted: #6b7686;
+  --line: #e2e5eb; --akzent: #ff6f00; --akzent-text: #ffffff; --ok: #00897b; --warn: #d32f2f;
+  --knopf: #eef1f6; --knopf-aktiv: #dde3ec; --schatten: 0 -6px 24px rgba(20,30,50,.10);
+  --sat: env(safe-area-inset-top); --sab: env(safe-area-inset-bottom);
+  --sal: env(safe-area-inset-left); --sar: env(safe-area-inset-right);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1218; --panel: #1b2029; --panel2: #232a35; --text: #e6e9ef; --muted: #98a2b3;
+    --line: #2e3542; --akzent: #ff8c2a; --akzent-text: #1b1205; --ok: #52d273; --warn: #ff5d5d;
+    --knopf: #2a3140; --knopf-aktiv: #384154; --schatten: 0 -6px 24px rgba(0,0,0,.45);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1218; --panel: #1b2029; --panel2: #232a35; --text: #e6e9ef; --muted: #98a2b3;
+  --line: #2e3542; --akzent: #ff8c2a; --akzent-text: #1b1205; --ok: #52d273; --warn: #ff5d5d;
+  --knopf: #2a3140; --knopf-aktiv: #384154; --schatten: 0 -6px 24px rgba(0,0,0,.45);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
+body {
+  background: var(--bg); color: var(--text);
+  font: 15px/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+  display: flex; flex-direction: column; -webkit-user-select: none; user-select: none;
+  -webkit-text-size-adjust: 100%;
+}
+button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; touch-action: manipulation; }
+input, select { font: inherit; color: inherit; }
+.ico { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+/* ---------- Kopfzeile ---------- */
+header {
+  flex: none; display: flex; align-items: center; gap: 6px;
+  padding: calc(var(--sat) + 6px) calc(var(--sar) + 10px) 6px calc(var(--sal) + 10px);
+  background: var(--panel); border-bottom: 1px solid var(--line);
+}
+.logo { background: var(--akzent); color: var(--akzent-text); font-weight: 800; border-radius: 8px; padding: 3px 7px; font-size: 14px; letter-spacing: .5px; }
+.titel { flex: 1; min-width: 0; }
+.titel b { display: block; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.titel small { display: block; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kbtn { min-width: 44px; height: 44px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 10px; }
+.kbtn:active { background: var(--knopf-aktiv); }
+.kbtn.primaer { background: var(--akzent); color: var(--akzent-text); font-weight: 600; }
+
+/* ---------- Zeichenfläche ---------- */
+#buehne { position: relative; flex: 1; min-height: 120px; overflow: hidden; }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
+.schwebe { position: absolute; display: flex; gap: 6px; pointer-events: none; }
+.schwebe > * { pointer-events: auto; }
+#oben-links { top: 8px; left: calc(var(--sal) + 8px); right: calc(var(--sar) + 8px); flex-wrap: wrap; }
+#unten-rechts { right: calc(var(--sar) + 10px); bottom: 10px; flex-direction: column; }
+.chip { background: color-mix(in srgb, var(--panel) 88%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  border: 1px solid var(--line); border-radius: 999px; height: 34px; padding: 0 12px; font-size: 13px; display: inline-flex; align-items: center; gap: 5px; }
+.chip[aria-pressed="true"] { background: var(--akzent); color: var(--akzent-text); border-color: transparent; }
+.seg { display: inline-flex; padding: 2px; gap: 2px; border-radius: 999px; background: color-mix(in srgb, var(--panel) 88%, transparent);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border: 1px solid var(--line); }
+.seg button { height: 30px; padding: 0 11px; border-radius: 999px; font-size: 13px; color: var(--muted); }
+.seg button[aria-pressed="true"] { background: var(--akzent); color: var(--akzent-text); font-weight: 600; }
+.rund { width: 46px; height: 46px; border-radius: 50%; background: var(--panel); border: 1px solid var(--line);
+  box-shadow: 0 2px 10px rgba(0,0,0,.15); display: inline-flex; align-items: center; justify-content: center; }
+.rund:active { background: var(--knopf-aktiv); }
+#koord { position: absolute; left: calc(var(--sal) + 10px); bottom: 10px; font: 12px ui-monospace, Menlo, monospace; color: var(--muted);
+  background: color-mix(in srgb, var(--panel) 80%, transparent); padding: 3px 8px; border-radius: 8px; pointer-events: none; }
+#leer { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; padding: 24px; }
+#leer p { margin: 0; color: var(--muted); max-width: 300px; }
+#leer .kbtn { height: 50px; padding: 0 22px; font-size: 16px; }
+.link { color: var(--akzent); font-weight: 600; padding: 8px; }
+
+/* ---------- Unteres Panel ---------- */
+#panel { flex: none; background: var(--panel); box-shadow: var(--schatten); border-radius: 18px 18px 0 0; display: flex; flex-direction: column;
+  height: var(--panel-h, 42vh); max-height: calc(100% - 140px); transition: height .22s ease; padding-bottom: var(--sab); }
+#panel.zu { --panel-h: calc(108px + var(--sab)); }
+#griff { flex: none; height: 22px; display: flex; align-items: center; justify-content: center; touch-action: none; }
+#griff span { width: 38px; height: 5px; border-radius: 3px; background: var(--line); }
+nav.tabs { flex: none; display: flex; gap: 4px; padding: 0 calc(var(--sar) + 12px) 8px calc(var(--sal) + 12px); }
+nav.tabs button { flex: 1; height: 36px; border-radius: 10px; font-size: 14px; color: var(--muted); background: var(--panel2); }
+nav.tabs button[aria-selected="true"] { color: var(--text); background: var(--knopf-aktiv); font-weight: 600; }
+.inhalt { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 4px calc(var(--sar) + 14px) 14px calc(var(--sal) + 14px); overscroll-behavior: contain; }
+.inhalt[hidden] { display: none; }
+.zeile { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
+.zeile > * { flex: 1; }
+.gross { height: 52px; border-radius: 14px; font-size: 16px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 8px; background: var(--knopf); }
+.gross.primaer { background: var(--akzent); color: var(--akzent-text); }
+.gross:active { filter: brightness(.92); }
+.gross:disabled, .kbtn:disabled { opacity: .45; }
+.mittel { height: 44px; border-radius: 12px; background: var(--knopf); font-size: 14px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.mittel:active { background: var(--knopf-aktiv); }
+.felder { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+.feld { background: var(--panel2); border-radius: 12px; padding: 7px 10px 6px; display: flex; flex-direction: column; }
+.feld label { font-size: 12px; color: var(--muted); }
+.feld input { border: 0; background: transparent; font-size: 17px; padding: 2px 0; outline: none; width: 100%; -webkit-user-select: text; user-select: text; }
+.segm { display: flex; background: var(--panel2); border-radius: 12px; padding: 3px; gap: 3px; margin-bottom: 10px; }
+.segm button { flex: 1; height: 40px; border-radius: 10px; font-size: 14px; color: var(--muted); }
+.segm button[aria-pressed="true"] { background: var(--panel); color: var(--text); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.schalter { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 2px; }
+.schalter input { width: 50px; height: 30px; appearance: none; -webkit-appearance: none; background: var(--line); border-radius: 15px; position: relative; transition: background .15s; flex: none; }
+.schalter input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 26px; height: 26px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .15s; }
+.schalter input:checked { background: var(--ok); }
+.schalter input:checked::after { transform: translateX(20px); }
+.stat { display: flex; gap: 8px; margin-bottom: 10px; }
+.stat div { flex: 1; background: var(--panel2); border-radius: 12px; padding: 8px 10px; }
+.stat small { display: block; color: var(--muted); font-size: 12px; }
+.stat b { font-size: 20px; font-variant-numeric: tabular-nums; }
+.hinweis { color: var(--muted); font-size: 13px; margin: 4px 0 10px; }
+h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .4px; color: var(--muted); margin: 14px 0 6px; font-weight: 600; }
+
+/* Konturliste */
+.liste { list-style: none; margin: 0; padding: 0; }
+.liste li { display: flex; align-items: center; gap: 10px; min-height: 56px; border-bottom: 1px solid var(--line); padding: 4px 0; }
+.liste li.gewaehlt { background: color-mix(in srgb, var(--akzent) 12%, transparent); border-radius: 10px; }
+.liste .haken { width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.liste .haken span { width: 24px; height: 24px; border-radius: 7px; border: 2px solid var(--muted); display: inline-flex; align-items: center; justify-content: center; }
+.liste .haken[aria-checked="true"] span { background: var(--ok); border-color: var(--ok); color: #fff; }
+.liste .txt { flex: 1; min-width: 0; padding: 4px 0; }
+.liste .txt b { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.liste .txt small { color: var(--muted); font-variant-numeric: tabular-nums; }
+.badge { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: var(--warn); color: #fff; flex: none; margin-right: 4px; }
+
+/* Segmente */
+.eig { background: var(--panel2); border-radius: 12px; padding: 10px 12px; font: 13px/1.5 ui-monospace, Menlo, monospace; white-space: pre-wrap; margin-bottom: 10px; -webkit-user-select: text; user-select: text; }
+table.segs { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+table.segs th { text-align: right; color: var(--muted); font-weight: 600; padding: 6px 4px; position: sticky; top: -4px; background: var(--panel); }
+table.segs td { text-align: right; padding: 9px 4px; border-bottom: 1px solid var(--line); }
+table.segs th:first-child, table.segs td:first-child, table.segs th:nth-child(2), table.segs td:nth-child(2) { text-align: left; }
+table.segs tr.kurz td { color: var(--warn); }
+table.segs tr.knick td:last-child { color: #c2185b; }
+table.segs tr.sel td { background: color-mix(in srgb, var(--akzent) 18%, transparent); }
+
+/* Statuszeile / Toast / Lader */
+#status { position: absolute; left: 50%; bottom: 66px; transform: translateX(-50%); max-width: calc(100% - 24px); background: var(--text); color: var(--panel);
+  padding: 8px 14px; border-radius: 12px; font-size: 13px; box-shadow: 0 4px 16px rgba(0,0,0,.2); opacity: 0; transition: opacity .2s; pointer-events: none; text-align: center; }
+#status.an { opacity: .94; }
+#arbeit { position: absolute; inset: 0; background: rgba(0,0,0,.18); display: none; align-items: center; justify-content: center; z-index: 5; }
+#arbeit.an { display: flex; }
+#arbeit div { background: var(--panel); border-radius: 16px; padding: 18px 22px; display: flex; gap: 12px; align-items: center; max-width: 85%; box-shadow: 0 8px 30px rgba(0,0,0,.25); }
+.spin { width: 22px; height: 22px; border-radius: 50%; border: 3px solid var(--line); border-top-color: var(--akzent); animation: dreh 0.8s linear infinite; flex: none; }
+@keyframes dreh { to { transform: rotate(360deg); } }
+#py { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+#py .spin { width: 14px; height: 14px; border-width: 2px; }
+
+/* Blätter (Speichern / Hilfe) */
+.blatt-hg { position: fixed; inset: 0; background: rgba(0,0,0,.35); z-index: 20; display: none; align-items: flex-end; }
+.blatt-hg.an { display: flex; }
+.blatt { width: 100%; max-height: 88%; overflow-y: auto; background: var(--panel); border-radius: 18px 18px 0 0;
+  padding: 10px calc(var(--sar) + 16px) calc(var(--sab) + 16px) calc(var(--sal) + 16px); animation: hoch .22s ease; }
+@keyframes hoch { from { transform: translateY(40px); opacity: .5; } }
+.blatt h2 { font-size: 18px; margin: 6px 0 12px; display: flex; justify-content: space-between; align-items: center; }
+.blatt .gross { width: 100%; margin-bottom: 8px; }
+.hilfe { font-size: 14px; line-height: 1.5; -webkit-user-select: text; user-select: text; }
+.hilfe h4 { margin: 16px 0 4px; font-size: 15px; }
+.hilfe p, .hilfe ul { margin: 4px 0; }
+.hilfe ul { padding-left: 20px; }
+.bereit { background: var(--panel2); border-radius: 12px; padding: 12px; margin-bottom: 10px; word-break: break-all; }
+
+@media (min-width: 900px) {
+  /* iPad / Desktop: Panel rechts */
+  body { flex-direction: row; flex-wrap: wrap; }
+  header { width: 100%; }
+  #buehne { height: calc(100% - 60px); }
+  #panel, #panel.zu { width: 400px; height: calc(100% - 60px); max-height: none; border-radius: 0; box-shadow: none; border-left: 1px solid var(--line); }
+  #griff { display: none; }
+}
+</style>
+</head>
+<body>
+<header>
+  <span class="logo">JB</span>
+  <div class="titel"><b id="t-name">Geometrie Glätten</b><small id="t-info"><span id="py"><span class="spin"></span><span id="py-text">Lade …</span></span></small></div>
+  <button class="kbtn" id="b-oeffnen" aria-label="Datei öffnen"><svg class="ico" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></button>
+  <button class="kbtn" id="b-speichern" aria-label="Speichern" disabled><svg class="ico" viewBox="0 0 24 24"><path d="M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg></button>
+  <button class="kbtn" id="b-hilfe" aria-label="Anleitung"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01"/></svg></button>
+  <input type="file" id="datei" hidden>
+</header>
+
+<div id="buehne">
+  <canvas id="cv"></canvas>
+  <div id="leer">
+    <p>PGMX, XCS oder DXF öffnen. Viele kleine Linien werden zu wenigen sauberen Bögen und Geraden.</p>
+    <button class="kbtn primaer" id="b-oeffnen2"><svg class="ico" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Datei öffnen</button>
+    <button class="link" id="b-beispiel">Beispiel laden</button>
+  </div>
+  <div class="schwebe" id="oben-links" hidden>
+    <div class="seg" id="ansicht">
+      <button data-v="original">Original</button><button data-v="neu">Neu</button><button data-v="beide" aria-pressed="true">Beide</button>
+    </div>
+    <button class="chip" id="c-pkt" aria-pressed="true">Punkte</button>
+    <button class="chip" id="c-kn" aria-pressed="true">Knicke</button>
+  </div>
+  <div class="schwebe" id="unten-rechts" hidden>
+    <button class="rund" id="b-einpassen" aria-label="Einpassen"><svg class="ico" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+  </div>
+  <div id="koord" hidden></div>
+  <div id="status"></div>
+  <div id="arbeit"><div><span class="spin"></span><span id="arbeit-text">Arbeite …</span></div></div>
+</div>
+
+<section id="panel">
+  <div id="griff"><span></span></div>
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-tab="glaetten" aria-selected="true">Glätten</button>
+    <button role="tab" data-tab="konturen">Konturen</button>
+    <button role="tab" data-tab="segment">Segment</button>
+    <button role="tab" data-tab="optionen">Optionen</button>
+  </nav>
+
+  <div class="inhalt" id="tab-glaetten">
+    <div class="stat">
+      <div><small>Segmente vorher</small><b id="s-vor">–</b></div>
+      <div><small>nachher</small><b id="s-nach">–</b></div>
+      <div><small>Ersparnis</small><b id="s-pct">–</b></div>
+    </div>
+    <div class="zeile">
+      <button class="gross primaer" id="b-holz" disabled>🪵 Für Holz</button>
+      <button class="gross" id="b-glaetten" disabled>✨ Glätten</button>
+    </div>
+    <div class="zeile">
+      <button class="mittel" id="b-undo" disabled><svg class="ico" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>Rückgängig</button>
+      <button class="mittel" id="b-reset" disabled><svg class="ico" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>Zurücksetzen</button>
+    </div>
+    <h3>Variante</h3>
+    <div class="segm" id="modus">
+      <button data-v="A" aria-pressed="true">A · Linien + Bögen</button>
+      <button data-v="B">B · Polylinie</button>
+    </div>
+    <div class="felder">
+      <div class="feld"><label for="p-sig">Glättung mm</label><input id="p-sig" inputmode="decimal" value="0,08"></div>
+      <div class="feld"><label for="p-tol">Toleranz mm</label><input id="p-tol" inputmode="decimal" value="0,05"></div>
+      <div class="feld"><label for="p-eck">Eckwinkel °</label><input id="p-eck" inputmode="decimal" value="40"></div>
+      <div class="feld"><label for="p-lang">Gerade ab mm</label><input id="p-lang" inputmode="decimal" value="15"></div>
+    </div>
+    <label class="schalter"><span>Nur gewählte Kontur glätten</span><input type="checkbox" id="p-nursel"></label>
+    <p class="hinweis">„Für Holz“ setzt Linien + Bögen mit 0,10 mm Toleranz und glättet alle Konturen. Reicht es nicht: Toleranz 0,15–0,20 mm und „Glätten“.</p>
+  </div>
+
+  <div class="inhalt" id="tab-konturen" hidden>
+    <div class="zeile">
+      <button class="mittel" id="b-alle-an">Alle an</button>
+      <button class="mittel" id="b-alle-aus">Alle aus</button>
+    </div>
+    <ul class="liste" id="konturliste"></ul>
+    <p class="hinweis" id="k-leer">Noch keine Datei geöffnet.</p>
+  </div>
+
+  <div class="inhalt" id="tab-segment" hidden>
+    <div class="zeile">
+      <button class="mittel" id="b-vor" aria-label="Voriges Segment">‹ Voriges</button>
+      <button class="mittel" id="b-kontur">Kontur</button>
+      <button class="mittel" id="b-nach" aria-label="Nächstes Segment">Nächstes ›</button>
+    </div>
+    <div class="eig" id="eig">Tippe in der Grafik auf ein Segment.</div>
+    <table class="segs"><thead><tr><th>Nr</th><th>Typ</th><th>Länge</th><th>Radius</th><th>Knick °</th></tr></thead><tbody id="segtab"></tbody></table>
+  </div>
+
+  <div class="inhalt" id="tab-optionen" hidden>
+    <h3>Hintergrund der Grafik</h3>
+    <div class="segm" id="hintergrund">
+      <button data-v="auto" aria-pressed="true">Auto</button><button data-v="Weiß">Weiß</button><button data-v="Hell">Hell</button><button data-v="Dunkel">Dunkel</button><button data-v="Schwarz">Schwarz</button>
+    </div>
+    <div class="felder">
+      <div class="feld"><label for="p-kurz">„kurz“ unter mm</label><input id="p-kurz" inputmode="decimal" value="1,0"></div>
+    </div>
+    <h3>Bedienung</h3>
+    <p class="hinweis">1 Finger ziehen = verschieben · 2 Finger = zoomen · Tippen = Segment wählen · Doppeltippen = einpassen</p>
+    <p class="hinweis" id="v-info"></p>
+  </div>
+</section>
+
+<div class="blatt-hg" id="speichern-hg">
+  <div class="blatt" role="dialog" aria-label="Speichern">
+    <h2>Speichern als<button class="kbtn" data-zu aria-label="Schließen">✕</button></h2>
+    <div id="speichern-wahl">
+      <button class="gross" data-art="pgmx" id="sv-pgmx">PGMX – Maestro-Projekt</button>
+      <button class="gross" data-art="xcs">XCS – Maestro-Skript</button>
+      <button class="gross" data-art="dxf">DXF – R12 mit Bögen</button>
+      <p class="hinweis" id="sv-hinweis"></p>
+    </div>
+    <div id="speichern-fertig" hidden>
+      <div class="bereit"><b id="sv-name"></b><br><small id="sv-groesse"></small></div>
+      <button class="gross primaer" id="sv-teilen">In Dateien sichern / Teilen</button>
+      <a class="gross" id="sv-laden" download>Herunterladen</a>
+      <p class="hinweis" id="sv-pgmx-hinweis" hidden>Werkzeugbahnen wurden entfernt – Maestro berechnet sie neu.</p>
+    </div>
+  </div>
+</div>
+
+<div class="blatt-hg" id="hilfe-hg">
+  <div class="blatt" role="dialog" aria-label="Anleitung">
+    <h2>Anleitung<button class="kbtn" data-zu aria-label="Schließen">✕</button></h2>
+    <div class="hilfe">
+      <p>Nachgezeichnete oder schlecht exportierte Konturen (z. B. Schriften, die Maestro in lauter Mini-Geraden zerlegt) werden geglättet und durch wenige saubere Bögen und Geraden ersetzt – damit Maestro beim Ausräumen / positiven Fräsen nicht an der Datenmenge abbricht.</p>
+      <h4>Als App installieren</h4>
+      <p>In Safari auf <b>Teilen</b> → <b>Zum Home-Bildschirm</b>. Danach startet „Glätten“ wie eine App im Vollbild. Der erste Start lädt die Rechen-Bibliotheken (ca. 75 MB, einmalig – am besten im WLAN); danach funktioniert die App auch offline. Alle Dateien bleiben auf dem iPhone.</p>
+      <h4>1. Datei öffnen</h4>
+      <ul><li><b>.pgmx</b> – Maestro-Projekt: Geometrien + Bearbeitungen</li><li><b>.xcs</b> – Maestro-Skript: Polylinien, der Rest bleibt erhalten</li><li><b>.dxf</b> – LWPOLYLINE, POLYLINE (auch mit Bögen), LINE + ARC</li></ul>
+      <h4>2. Glätten</h4>
+      <ul>
+        <li><b>🪵 Für Holz</b>: ein Tipp – Linien + Bögen, Toleranz 0,10 mm, ALLE Konturen.</li>
+        <li><b>Variante A</b> Linien + Bögen: sehr wenige Elemente, ruhigste Maschinenbewegung (empfohlen).</li>
+        <li><b>Variante B</b> Polylinie: nur Geraden – falls Maestro mit Bögen Probleme macht.</li>
+        <li><b>Glättung</b>: wie stark Zittern entfernt wird. Schrift aus Foto 0,05–0,15; konstruiert 0–0,02.</li>
+        <li><b>Toleranz</b>: wie genau die neuen Elemente der Kurve folgen.</li>
+        <li><b>Eckwinkel</b>: ab diesem Knick bleibt eine Ecke scharf. <b>Gerade ab</b>: längere Linien bleiben unverändert.</li>
+      </ul>
+      <h4>3. Konturen</h4>
+      <p>Haken = wird geglättet. Konturen mit echten Bögen (z. B. Rahmen) und das Werkstück sind anfangs aus. Antippen wählt die Kontur.</p>
+      <h4>4. Grafik</h4>
+      <p>Blau = Linie, Grün = Bogen, Grau = Original, Gelb = Auswahl, Rot = kurzes Segment, Magenta-Kreis = Knick, rotes Kreuz = Zacke/Rückläufer (wird beim Glätten entfernt). Orange = Startpunkt + Richtung.</p>
+      <h4>5. Speichern</h4>
+      <ul><li><b>PGMX</b> (nur wenn .pgmx geöffnet): Geometrie ersetzt, Bearbeitungen bleiben.</li><li><b>XCS</b>: aus .pgmx mit allen Fräsungen; aus .xcs werden nur die Polylinien ersetzt.</li><li><b>DXF</b>: R12, Polylinien mit Bögen (Bulge).</li></ul>
+      <p>Danach „In Dateien sichern“ wählen oder per AirDrop/Mail an den PC schicken.</p>
+      <h4>Tipp</h4>
+      <p>Abweichung in der Konturliste prüfen – unter 0,3 mm ist bei Schriftzügen unsichtbar.</p>
+    </div>
+  </div>
+</div>
+
+<script src="app.js?v=2.0.0"></script>
+</body>
+</html>

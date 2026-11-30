@@ -1,0 +1,38 @@
+Geometrie Glätten  –  Version 1.7   (JB)
+========================================
+
+Konturen aus vielen kleinen Linien (z. B. Schriften aus Windows-Fonts, die Maestro in
+lauter Mini-Geraden zerlegt) in wenige saubere Bögen und Geraden umwandeln – damit Maestro
+beim Ausräumen / positiven Fräsen nicht an der Datenmenge abbricht.
+Liest .pgmx / .xcs / .dxf, speichert .pgmx / .xcs / .dxf.
+
+
+INHALT DIESER ZIP
+-----------------
+  • Geometrie_Glaetten.py            – das Programm
+  • build_Geometrie_Glaetten.bat     – baut die Windows-exe
+  • LIESMICH.txt                     – diese Datei
+
+
+EXE BAUEN
+---------
+  build_Geometrie_Glaetten.bat doppelklicken. Sie installiert die nötigen Pakete
+  (numpy, scipy, pyinstaller) und baut dist\Geometrie_Glaetten.exe.
+  Hinweis: scipy ist dabei; sollte die exe beim Start einen scipy-Fehler melden,
+  die .bat einfach noch einmal starten – beim zweiten Durchlauf wird scipy
+  vollständig eingebunden.
+
+
+NEU IN VERSION 1.7
+------------------
+  • Einstellbarer Hintergrund (oben rechts): Weiß / Hell / Dunkel / Schwarz.
+    Standard ist Weiß. Die Linien- und Bogenfarben passen sich automatisch an.
+  • Neuer Knopf „🪵 Für Holz": ein Klick setzt gute Werte fürs Holzfräsen
+    (Linien + Bögen, Toleranz 0,10 mm) und glättet ALLE Konturen auf einmal.
+    Zeigt die Segmentanzahl vorher/nachher. Alles mit Strg+Z umkehrbar.
+
+
+BEDIENUNG KURZ
+--------------
+  Datei öffnen (Strg+O) → „🪵 Für Holz" (oder Werte selbst setzen + „✨ Glätten")
+  → prüfen → als PGMX/XCS/DXF speichern. Anleitung mit F1.
