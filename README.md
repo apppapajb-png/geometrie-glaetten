@@ -17,7 +17,7 @@ Es gibt zwei Varianten mit demselben Rechenkern:
 ## iPhone-App (optimiert für iPhone 13 Pro)
 
 1. Den Link der GitHub-Pages-Seite in **Safari** öffnen
-   (Repository → *Settings → Pages*, Form `https://<benutzer>.github.io/geometrie-glaetten/`).
+   (`https://apppapajb-png.github.io/geometrie-glaetten/`).
 2. **Teilen → Zum Home-Bildschirm**. „Glätten“ startet danach im Vollbild wie eine App.
 3. Beim ersten Start werden die Rechen-Bibliotheken geladen (Python, numpy, scipy, ca. 75 MB,
    einmalig, am besten im WLAN). Danach funktioniert die App auch **offline**.
@@ -44,8 +44,10 @@ Die Oberfläche ist HTML/JS (`web/index.html`, `web/app.js`). Gerechnet wird mit
 (`web/worker.js`, `web/bruecke.py`). Dadurch liefern iPhone- und Windows-Version exakt
 dieselben Ergebnisse. `web/sw.js` sorgt für den Offline-Betrieb.
 
-Bei jedem Push auf `main` testet `.github/workflows/pages.yml` den Kern und veröffentlicht
-die App auf GitHub Pages.
+**Veröffentlichung:** *Settings → Pages → Deploy from a branch → `main` / `(root)`*.
+Die `index.html` im Hauptordner leitet zur App in `web/` weiter. Alternativ Quelle
+„GitHub Actions“ wählen und den Workflow `pages.yml` per Hand starten.
+Bei jedem Push prüft `test.yml` den Rechenkern.
 
 Lokal ausprobieren:
 

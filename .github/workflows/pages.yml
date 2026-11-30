@@ -1,8 +1,9 @@
-name: iPhone-App veröffentlichen (GitHub Pages)
+name: iPhone-App veröffentlichen (Quelle GitHub Actions)
 
+# Nur nötig, wenn unter Settings → Pages als Quelle „GitHub Actions“ gewählt ist.
+# Bei Quelle „Deploy from a branch“ (main, / root) wird die App direkt aus dem Repo
+# veröffentlicht (index.html leitet nach web/ weiter) – dann diesen Workflow per Hand starten oder ignorieren.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:

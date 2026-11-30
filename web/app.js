@@ -1,7 +1,7 @@
 /* Geometrie Glätten – iPhone-Web-App (JB)
    Oberfläche + Zeichnen. Die Berechnung läuft in worker.js (Python/Pyodide). */
 'use strict';
-const VERSION = '2.0.0';
+const VERSION = '2.0.1';
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
 

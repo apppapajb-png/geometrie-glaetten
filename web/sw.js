@@ -1,13 +1,14 @@
 /* Service Worker: macht die App offline-fähig.
    - App-Dateien: zuerst Netz (damit Updates sofort ankommen), sonst Cache
    - Pyodide/numpy/scipy vom CDN: versionierte URLs -> Cache zuerst */
-const APP = 'gg-app-2.0.0';
+const APP = 'gg-app-2.0.1';
 const CDN = 'gg-pyodide-0.26.4';
-const SHELL = ['./', 'index.html', 'app.js', 'worker.js', 'bruecke.py', 'Geometrie_Glaetten.py',
+const SHELL = ['./', 'index.html', 'app.js', 'worker.js', 'bruecke.py', 'Geometrie_Glaetten.py', '../desktop/Geometrie_Glaetten.py',
   'manifest.webmanifest', 'beispiel.dxf', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/favicon.png'];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(APP).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  // einzeln cachen: fehlt eine Datei (je nach Veröffentlichung), bricht nicht alles ab
+  e.waitUntil(caches.open(APP).then(c => Promise.all(SHELL.map(u => c.add(u).catch(() => {})))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== APP && k !== CDN).map(k => caches.delete(k))))

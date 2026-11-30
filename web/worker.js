@@ -16,10 +16,17 @@ async function start() {
   await py.loadPackage(['numpy', 'scipy'], { messageCallback: () => {} });
   melde('Lade Glätt-Kern …');
   const v = self.location.search; // Cache-Buster aus app.js weiterreichen
-  for (const datei of ['Geometrie_Glaetten.py', 'bruecke.py']) {
-    const r = await fetch(datei + v);
-    if (!r.ok) throw new Error(datei + ' konnte nicht geladen werden (' + r.status + ')');
-    py.FS.writeFile('/home/pyodide/' + datei, await r.text());
+  // Geometrie_Glaetten.py liegt je nach Veröffentlichung neben der App oder in ../desktop/
+  const quellen = { 'Geometrie_Glaetten.py': ['Geometrie_Glaetten.py', '../desktop/Geometrie_Glaetten.py'], 'bruecke.py': ['bruecke.py'] };
+  for (const [datei, wege] of Object.entries(quellen)) {
+    let text = null, status = 0;
+    for (const weg of wege) {
+      const r = await fetch(weg + v).catch(() => null);
+      if (r && r.ok) { text = await r.text(); break; }
+      status = r ? r.status : 0;
+    }
+    if (text === null) throw new Error(datei + ' konnte nicht geladen werden (' + status + ')');
+    py.FS.writeFile('/home/pyodide/' + datei, text);
   }
   await py.runPythonAsync('import sys; sys.path.insert(0, "/home/pyodide")');
   B = py.pyimport('bruecke');
